@@ -532,13 +532,17 @@ public class LatinIME extends InputMethodService implements
     }
 
     /**
-     * Switches to the next keyboard mode (4-row, compact, full) on the current screen,
-     * and remembers it for the app that's being typed into. Arriving back at the mode
-     * from the settings forgets it, so that the app follows the settings again.
+     * Switches to the next or the previous keyboard mode (4-row, compact, full) on the
+     * current screen, and remembers it for the app that's being typed into. Arriving
+     * back at the mode from the settings forgets it, so that the app follows the
+     * settings again.
      */
-    private void cycleKeyboardModeOverride() {
+    private void cycleKeyboardModeOverride(boolean next) {
         final int screen = getScreenClass();
-        int mode = availableKeyboardMode((getKeyboardMode(screen) + 1) % 3);
+        int mode = getKeyboardMode(screen);
+        do {
+            mode = (mode + (next ? 1 : 2)) % 3;
+        } while (mode != availableKeyboardMode(mode));
         if (mode == getKeyboardModeSetting(screen)) mode = AppKeyboardModes.NONE;
         mKeyboardModeOverride[screen] = mode;
         if (mKeyboardModeApp != null) {
@@ -3287,7 +3291,10 @@ public class LatinIME extends InputMethodService implements
         } else if (action.equals("lang_next")) {
             toggleLanguage(false, true);
         } else if (action.equals("full_mode")) {
-            cycleKeyboardModeOverride();
+            cycleKeyboardModeOverride(true);
+            toggleLanguage(true, true);
+        } else if (action.equals("full_mode_prev")) {
+            cycleKeyboardModeOverride(false);
             toggleLanguage(true, true);
         } else if (action.equals("extension")) {
             sKeyboardSettings.useExtension = !sKeyboardSettings.useExtension;

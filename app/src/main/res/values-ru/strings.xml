@@ -330,8 +330,8 @@
     </string-array>
 
     <string name="title_remember_app_layout">Запоминать режим для каждого приложения</string>
-    <string name="summary_remember_app_layout_true">Режим, выбранный действием «Сменить текущий режим», сохраняется для приложения, в котором он выбран</string>
-    <string name="summary_remember_app_layout_false">Режим, выбранный действием «Сменить текущий режим», действует только до следующего поля ввода</string>
+    <string name="summary_remember_app_layout_true">Режим, выбранный действиями «Предыдущий/следующий режим клавиатуры», сохраняется для приложения, в котором он выбран</string>
+    <string name="summary_remember_app_layout_false">Режим, выбранный действиями «Предыдущий/следующий режим клавиатуры», действует только до следующего поля ввода</string>
     <string name="title_forget_app_layouts">Забыть запомненные режимы</string>
     <string name="summary_forget_app_layouts">Приложений с запомненным режимом: %d</string>
     <string name="summary_forget_app_layouts_none">Ничего не запомнено, все приложения следуют настройкам</string>
@@ -480,7 +480,8 @@
         <item>Запустить настройки</item>
         <item>Вкл/Выкл варианты</item>
         <item>Голосовой ввод</item>
-        <item>Сменить текущий режим</item>
+        <item>Предыдущий режим клавиатуры</item>
+        <item>Следующий режим клавиатуры</item>
         <item>Увеличить высоту</item>
         <item>Уменьшить высоту</item>
         <item>Предыдущий язык</item>

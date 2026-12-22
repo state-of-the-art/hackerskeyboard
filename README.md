@@ -42,10 +42,13 @@ On square screens such as unfolded foldables the keyboard is split into two halv
 for typing with both thumbs, with the space bar across the gap. See *Split keyboard
 and foldable screens* in the settings.
 
-The keyboard mode (4-row, compact or full 5-row) chosen with the *Switch keyboard
-layout* swipe or volume key action is remembered for the app it was chosen in, for
-example the full layout in a terminal even in portrait. Apps without a remembered
-mode follow the settings. Switching back to the mode from the settings forgets it.
+Swiping right or left on the keyboard switches to the next or the previous keyboard
+mode: 4-row, compact 5-row, full 5-row. The mode is remembered for the app it was
+chosen in, for example the full layout in a terminal even in portrait. Apps without
+a remembered mode follow the settings, and switching back to the mode from the
+settings forgets it. Swiping up shows or hides the extra top row: the digits on the
+4-row keyboard, the function keys on the full one. The gestures can be changed in
+*Gesture and key actions*.
 
 ## Additional resources ##
 

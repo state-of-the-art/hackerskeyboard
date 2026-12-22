@@ -404,8 +404,8 @@
 
     <!-- Keyboard mode remembered for each app -->
     <string name="title_remember_app_layout">Remember keyboard mode per app</string>
-    <string name="summary_remember_app_layout_true">The mode chosen with the “Switch keyboard layout” action is kept for the app it was chosen in</string>
-    <string name="summary_remember_app_layout_false">The mode chosen with the “Switch keyboard layout” action only lasts until the next text field</string>
+    <string name="summary_remember_app_layout_true">The mode chosen with the “Previous/Next keyboard layout” actions is kept for the app it was chosen in</string>
+    <string name="summary_remember_app_layout_false">The mode chosen with the “Previous/Next keyboard layout” actions only lasts until the next text field</string>
     <string name="title_forget_app_layouts">Forget remembered keyboard modes</string>
     <string name="summary_forget_app_layouts">Apps with a remembered mode: %d</string>
     <string name="summary_forget_app_layouts_none">Nothing is remembered, all apps follow the settings</string>
@@ -607,7 +607,8 @@
         <item>Launch Settings</item>
         <item>Toggle suggestions</item>
         <item>Voice input</item>
-        <item>Switch keyboard layout</item>
+        <item>Previous keyboard layout</item>
+        <item>Next keyboard layout</item>
         <item>Increase height</item>
         <item>Decrease height</item>
         <item>Previous language</item>
@@ -620,6 +621,7 @@
         <item>settings</item>
         <item>suggestions</item>
         <item>voice_input</item>
+        <item>full_mode_prev</item>
         <item>full_mode</item>
         <item>height_up</item>
         <item>height_down</item>
@@ -628,8 +630,8 @@
     </string-array>    
     <string name="default_swipe_up">extension</string>
     <string name="default_swipe_down">close</string>
-    <string name="default_swipe_left">none</string>
-    <string name="default_swipe_right">none</string>
+    <string name="default_swipe_left">full_mode_prev</string>
+    <string name="default_swipe_right">full_mode</string>
     <string name="default_vol_up">none</string>
     <string name="default_vol_down">none</string>
         
