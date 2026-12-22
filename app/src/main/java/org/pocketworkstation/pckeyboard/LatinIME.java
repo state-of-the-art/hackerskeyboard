@@ -77,6 +77,7 @@ import java.io.FileDescriptor;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -243,10 +244,12 @@ public class LatinIME extends InputMethodService implements
     private int mHeightPortrait;
     private int mHeightLandscape;
     private int mHeightSquare;
-    private int mNumKeyboardModes = 3;
-    private int mKeyboardModeOverridePortrait;
-    private int mKeyboardModeOverrideLandscape;
-    private int mKeyboardModeOverrideSquare;
+    // Keyboard mode that the "switch keyboard layout" action chose instead of the one
+    // from the settings, for each screen class. AppKeyboardModes.NONE if there's none.
+    private final int[] mKeyboardModeOverride =
+            { AppKeyboardModes.NONE, AppKeyboardModes.NONE, AppKeyboardModes.NONE };
+    // The app that the overrides are remembered for, null if they aren't remembered.
+    private String mKeyboardModeApp;
     private int mScreenWidthDp;
     private int mScreenHeightDp;
     private int mCorrectionMode;
@@ -458,35 +461,48 @@ public class LatinIME extends InputMethodService implements
         setNotification(mKeyboardNotification);
     }
 
-    private int getKeyboardModeNum(int origMode, int override) {
-        if (mNumKeyboardModes == 2 && origMode == 2) origMode = 1; // skip "compact". FIXME!
-        int num = (origMode + override) % mNumKeyboardModes;
-        if (mNumKeyboardModes == 2 && num == 1) num = 2; // skip "compact". FIXME!
-        return num;
+    /** Replaces a keyboard mode that isn't offered: "compact" can be disabled. */
+    private int availableKeyboardMode(int mode) {
+        if (mode == 1 && !sKeyboardSettings.compactModeEnabled) return 2; // skip "compact". FIXME!
+        return mode;
     }
-    
+
+    /** The keyboard mode (4-row, compact, full) from the settings for a screen class. */
+    private int getKeyboardModeSetting(int screen) {
+        switch (screen) {
+        case SCREEN_SQUARE:
+            return availableKeyboardMode(sKeyboardSettings.keyboardModeSquare);
+        case SCREEN_LANDSCAPE:
+            return availableKeyboardMode(sKeyboardSettings.keyboardModeLandscape);
+        default:
+            return availableKeyboardMode(sKeyboardSettings.keyboardModePortrait);
+        }
+    }
+
+    /** The keyboard mode to show on a screen class: the override, if there is one. */
+    private int getKeyboardMode(int screen) {
+        final int override = mKeyboardModeOverride[screen];
+        return override == AppKeyboardModes.NONE
+                ? getKeyboardModeSetting(screen) : availableKeyboardMode(override);
+    }
+
     private void updateKeyboardOptions() {
         //Log.i(TAG, "setFullKeyboardOptions " + fullInPortrait + " " + heightPercentPortrait + " " + heightPercentLandscape);
         final int screen = getScreenClass();
-        int kbMode;
         int screenHeightPercent;
-        mNumKeyboardModes = sKeyboardSettings.compactModeEnabled ? 3 : 2; // FIXME!
         switch (screen) {
         case SCREEN_SQUARE:
-            kbMode = getKeyboardModeNum(sKeyboardSettings.keyboardModeSquare, mKeyboardModeOverrideSquare);
             screenHeightPercent = mHeightSquare;
             break;
         case SCREEN_LANDSCAPE:
-            kbMode = getKeyboardModeNum(sKeyboardSettings.keyboardModeLandscape, mKeyboardModeOverrideLandscape);
             screenHeightPercent = mHeightLandscape;
             break;
         default:
-            kbMode = getKeyboardModeNum(sKeyboardSettings.keyboardModePortrait, mKeyboardModeOverridePortrait);
             screenHeightPercent = mHeightPortrait;
             break;
         }
         // Convert overall keyboard height to per-row percentage
-        LatinIME.sKeyboardSettings.keyboardMode = kbMode;
+        LatinIME.sKeyboardSettings.keyboardMode = getKeyboardMode(screen);
         LatinIME.sKeyboardSettings.keyboardHeightPercent = (float) screenHeightPercent;
         LatinIME.sKeyboardSettings.splitGapPercent =
                 isSplitWanted(screen) ? sKeyboardSettings.splitGapPref : 0;
@@ -515,25 +531,37 @@ public class LatinIME extends InputMethodService implements
         return false;
     }
 
-    /** Switches to the next keyboard mode (4-row, compact, full) on the current screen. */
+    /**
+     * Switches to the next keyboard mode (4-row, compact, full) on the current screen,
+     * and remembers it for the app that's being typed into. Arriving back at the mode
+     * from the settings forgets it, so that the app follows the settings again.
+     */
     private void cycleKeyboardModeOverride() {
-        switch (getScreenClass()) {
-        case SCREEN_SQUARE:
-            mKeyboardModeOverrideSquare = (mKeyboardModeOverrideSquare + 1) % mNumKeyboardModes;
-            break;
-        case SCREEN_LANDSCAPE:
-            mKeyboardModeOverrideLandscape = (mKeyboardModeOverrideLandscape + 1) % mNumKeyboardModes;
-            break;
-        default:
-            mKeyboardModeOverridePortrait = (mKeyboardModeOverridePortrait + 1) % mNumKeyboardModes;
-            break;
+        final int screen = getScreenClass();
+        int mode = availableKeyboardMode((getKeyboardMode(screen) + 1) % 3);
+        if (mode == getKeyboardModeSetting(screen)) mode = AppKeyboardModes.NONE;
+        mKeyboardModeOverride[screen] = mode;
+        if (mKeyboardModeApp != null) {
+            AppKeyboardModes.set(this, mKeyboardModeApp, screen, mode);
         }
     }
 
     private void resetKeyboardModeOverride() {
-        mKeyboardModeOverridePortrait = 0;
-        mKeyboardModeOverrideLandscape = 0;
-        mKeyboardModeOverrideSquare = 0;
+        Arrays.fill(mKeyboardModeOverride, AppKeyboardModes.NONE);
+        mKeyboardModeApp = null;
+    }
+
+    /**
+     * Starts over with the keyboard modes for typing into the given app: the ones
+     * remembered for it, and the modes from the settings where it has none.
+     */
+    private void loadKeyboardModeOverride(String packageName) {
+        resetKeyboardModeOverride();
+        if (!sKeyboardSettings.rememberAppLayout || TextUtils.isEmpty(packageName)) return;
+        mKeyboardModeApp = packageName;
+        for (int screen = 0; screen < mKeyboardModeOverride.length; ++screen) {
+            mKeyboardModeOverride[screen] = AppKeyboardModes.get(this, packageName, screen);
+        }
     }
 
     /** Changes the keyboard height for the current screen, in percent of the screen height. */
@@ -946,6 +974,10 @@ public class LatinIME extends InputMethodService implements
         sKeyboardSettings.editorInputType = attribute.inputType;
         updateSystemKeyboardBar();
 
+        // The keyboard mode can depend on the app. Set it before the keyboards get made.
+        loadKeyboardModeOverride(attribute.packageName);
+        updateKeyboardOptions();
+
         //Log.i("PCKeyboard", "onStartInputView " + attribute + ", inputType= " + Integer.toHexString(attribute.inputType) + ", restarting=" + restarting);
         LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
         // In landscape mode, this method gets called without the input view
@@ -995,7 +1027,6 @@ public class LatinIME extends InputMethodService implements
         mEnteredText = null;
         mSuggestionForceOn = false;
         mSuggestionForceOff = false;
-        resetKeyboardModeOverride();
         sKeyboardSettings.useExtension = false;
 
         switch (attribute.inputType & EditorInfo.TYPE_MASK_CLASS) {
@@ -1644,7 +1675,10 @@ public class LatinIME extends InputMethodService implements
             // Input method selector is available as a button in the soft key area, so just launch
             // HK settings directly. This also works around the alert dialog being clipped
             // in Android O.
-            startActivity(new Intent(this, LatinIMESettings.class));
+            // Not launchSettings(): that closes the keyboard first, which releases the
+            // pressed keys and so would send this key again, without end.
+            startActivity(new Intent(this, LatinIMESettings.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } else {
             // Show an options menu with choices to change input method or open HK settings.
             if (!isShowingOptionDialog()) {
