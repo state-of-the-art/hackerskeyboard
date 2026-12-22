@@ -102,6 +102,8 @@ public class LatinKeyboard extends Keyboard {
     private static final float OVERLAP_PERCENTAGE_HIGH_PROB = 0.85f;
     // Minimum width of space key preview (proportional to keyboard width)
     private static final float SPACEBAR_POPUP_MIN_RATIO = 0.4f;
+    // Width of space key preview on a split keyboard (proportional to the width of one half)
+    private static final float SPACEBAR_POPUP_SPLIT_RATIO = 0.6f;
     // Minimum width of space key preview (proportional to screen height)
     private static final float SPACEBAR_POPUP_MAX_RATIO = 0.4f;
     // Height in space key the language name will be drawn. (proportional to space key height)
@@ -117,7 +119,12 @@ public class LatinKeyboard extends Keyboard {
     }
 
     public LatinKeyboard(Context context, int xmlLayoutResId, int mode, float kbHeightPercent) {
-        super(context, 0, xmlLayoutResId, mode, kbHeightPercent);
+        this(context, xmlLayoutResId, mode, kbHeightPercent, 0);
+    }
+
+    public LatinKeyboard(Context context, int xmlLayoutResId, int mode, float kbHeightPercent,
+            float splitGapPercent) {
+        super(context, 0, xmlLayoutResId, mode, kbHeightPercent, splitGapPercent);
         final Resources res = context.getResources();
         //Log.i("PCKeyboard", "keyHeight=" + this.getKeyHeight());
         //this.setKeyHeight(30); // is useless, see http://code.google.com/p/android/issues/detail?id=4532
@@ -551,10 +558,14 @@ public class LatinKeyboard extends Keyboard {
     }
 
     private int getSpacePreviewWidth() {
-        final int width = Math.min(
-        		Math.max(mSpaceKey.width, (int)(getMinWidth() * SPACEBAR_POPUP_MIN_RATIO)), 
-        		(int)(getScreenHeight() * SPACEBAR_POPUP_MAX_RATIO));
-        return width;
+        // The space bar of a split keyboard reaches across the gap, but the slide to change
+        // the language is made with one thumb. The distance is taken from the width of one
+        // half there, not from the long key.
+        final int minWidth = isSplit()
+                ? (int)(getMinWidth() * (1.0f - getSplitGapFraction()) / 2
+                        * SPACEBAR_POPUP_SPLIT_RATIO)
+                : Math.max(mSpaceKey.width, (int)(getMinWidth() * SPACEBAR_POPUP_MIN_RATIO));
+        return Math.min(minWidth, (int)(getScreenHeight() * SPACEBAR_POPUP_MAX_RATIO));
     }
     
     private void updateLocaleDrag(int diff) {

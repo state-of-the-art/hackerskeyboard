@@ -64,6 +64,15 @@
             />
 
     <CheckBoxPreference
+            android:key="pref_hide_system_bar"
+            android:title="@string/title_hide_system_bar"
+            android:persistent="true"
+            android:defaultValue="@bool/default_hide_system_bar"
+            android:summaryOn="@string/summary_hide_system_bar_true"
+            android:summaryOff="@string/summary_hide_system_bar_false"
+            />
+
+    <CheckBoxPreference
             android:key="suggestions_in_landscape"
             android:title="@string/title_suggestions_in_landscape"
             android:persistent="true" 
@@ -77,6 +86,52 @@
             android:summary="@string/pref_screen_view_title_summary">
         <intent android:action="org.pocketworkstation.pckeyboard.PREFS_VIEW"/>
     </PreferenceScreen>
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+            android:title="@string/title_split_settings"
+            android:key="split_settings">
+
+    <org.pocketworkstation.pckeyboard.AutoSummaryListPreference
+            android:key="pref_split_mode"
+            android:title="@string/title_split_mode"
+            android:entryValues="@array/split_mode_values"
+            android:entries="@array/split_mode_entries"
+            android:defaultValue="@string/default_split_mode"
+            android:persistent="true"
+            />
+
+    <org.pocketworkstation.pckeyboard.SeekBarPreferenceString
+            android:defaultValue="@string/default_split_gap"
+            hk:minValue="5"
+            hk:maxValue="50"
+            hk:step="1"
+            hk:displayFormat="%.0f%%"
+            android:key="pref_split_gap"
+            android:title="@string/title_split_gap"
+            android:persistent="true"
+            />
+
+    <org.pocketworkstation.pckeyboard.AutoSummaryListPreference
+            android:key="pref_keyboard_mode_square"
+            android:title="@string/title_keyboard_mode_square"
+            android:entryValues="@array/keyboard_mode_values"
+            android:entries="@array/keyboard_mode_entries"
+            android:defaultValue="@string/default_keyboard_mode_square"
+            android:persistent="true"
+            />
+
+    <org.pocketworkstation.pckeyboard.SeekBarPreferenceString
+            android:defaultValue="@string/default_height_square"
+            hk:minValue="15"
+            hk:maxValue="75"
+            hk:step="1"
+            hk:displayFormat="%.0f%%"
+            android:key="settings_height_square"
+            android:title="@string/title_keyboard_height_square"
+            android:persistent="true"
+            />
 
     </PreferenceCategory>
 
@@ -99,7 +154,7 @@
             android:persistent="true"
             android:entryValues="@array/voice_input_modes_values"
             android:entries="@array/voice_input_modes"
-            android:defaultValue="@string/voice_mode_symbols"
+            android:defaultValue="@string/voice_mode_main"
             />
 
     <PreferenceScreen

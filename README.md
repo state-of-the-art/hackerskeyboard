@@ -24,6 +24,24 @@ Keyboard](https://play.google.com/store/apps/details?id=org.pocketworkstation.pc
 from the Play Store, plus optional [dictionary
 packs](https://play.google.com/store/apps/developer?id=Klaus+Weidner).
 
+## Building ##
+
+The build needs JDK 17 or newer and the Android SDK with platform 36, NDK
+30.0.16248370 and CMake 3.22.1. Point `ANDROID_HOME` at the SDK, or set `sdk.dir`
+in `local.properties`.
+
+    ./gradlew :app:assembleDebug     # debug build, installs next to the release as "….hackerskeyboard.debug"
+    ./build.sh                       # signed release APK in build/release/
+
+`build.sh` asks for the keystore password on the terminal and signs the APK with
+`apksigner`; the password is not stored and is not passed to Gradle. Run
+`./build.sh --help` for the keystore, key alias and output options.
+
+This version targets Android 16 (API 36) and still runs on Android 5.0 and later.
+On square screens such as unfolded foldables the keyboard is split into two halves
+for typing with both thumbs, with the space bar across the gap. See *Split keyboard
+and foldable screens* in the settings.
+
 ## Additional resources ##
 
 See the **[Release Notes](https://github.com/klausw/hackerskeyboard/wiki/ReleaseNotes)** for changes in the Play Store released versions.

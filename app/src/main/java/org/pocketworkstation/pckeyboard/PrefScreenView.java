@@ -32,6 +32,7 @@ public class PrefScreenView extends PreferenceActivity
     protected void onCreate(Bundle icicle) {
         super.onCreate(icicle);
         addPreferencesFromResource(R.xml.prefs_view);
+        SystemBarInsets.applyTo(this);
         SharedPreferences prefs = getPreferenceManager().getSharedPreferences();
         prefs.registerOnSharedPreferenceChangeListener(this);
         mRenderModePreference = (ListPreference) findPreference(LatinIME.PREF_RENDER_MODE);

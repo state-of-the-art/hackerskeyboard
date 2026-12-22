@@ -19,10 +19,13 @@ package org.pocketworkstation.pckeyboard;
 import java.util.HashMap;
 import java.util.Map;
 
+import android.Manifest;
 import android.app.Dialog;
 import android.app.backup.BackupManager;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
@@ -51,6 +54,7 @@ public class LatinIMESettings extends PreferenceActivity
 
     // Dialog ids
     private static final int VOICE_INPUT_CONFIRM_DIALOG = 0;
+    private static final int REQUEST_POST_NOTIFICATIONS = 1;
 
     private CheckBoxPreference mQuickFixes;
     private ListPreference mVoicePreference;
@@ -69,6 +73,8 @@ public class LatinIMESettings extends PreferenceActivity
     protected void onCreate(Bundle icicle) {
         super.onCreate(icicle);
         addPreferencesFromResource(R.xml.prefs);
+        SystemBarInsets.applyTo(this);
+        keepIntentsInThisApp(getPreferenceScreen());
         mQuickFixes = (CheckBoxPreference) findPreference(QUICK_FIXES_KEY);
         mVoicePreference = (ListPreference) findPreference(VOICE_SETTINGS_KEY);
         mSettingsKeyPreference = (ListPreference) findPreference(PREF_SETTINGS_KEY);
@@ -145,8 +151,52 @@ public class LatinIMESettings extends PreferenceActivity
         super.onDestroy();
     }
 
+    /**
+     * The sub-screens are opened by intent action. Restrict those intents to this
+     * package, in case another build of the keyboard is installed too.
+     */
+    private void keepIntentsInThisApp(PreferenceGroup group) {
+        for (int i = 0; i < group.getPreferenceCount(); ++i) {
+            Preference pref = group.getPreference(i);
+            Intent intent = pref.getIntent();
+            if (intent != null && intent.getAction() != null
+                    && intent.getAction().startsWith("org.pocketworkstation.pckeyboard.")) {
+                intent.setPackage(getPackageName());
+            }
+            if (pref instanceof PreferenceGroup) {
+                keepIntentsInThisApp((PreferenceGroup) pref);
+            }
+        }
+    }
+
+    /** Android 13 and later only show notifications after the user has allowed them. */
+    private void requestNotificationPermissionIfNeeded(SharedPreferences prefs) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        if (!prefs.getBoolean(LatinIME.PREF_KEYBOARD_NOTIFICATION, false)) return;
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS },
+                    REQUEST_POST_NOTIFICATIONS);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+            int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_POST_NOTIFICATIONS && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED
+                && LatinIME.sInstance != null) {
+            // The notification was dropped while the permission was missing.
+            LatinIME.sInstance.refreshNotification();
+        }
+    }
+
     public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
         (new BackupManager(this)).dataChanged();
+        if (LatinIME.PREF_KEYBOARD_NOTIFICATION.equals(key)) {
+            requestNotificationPermissionIfNeeded(prefs);
+        }
         // If turning on voice input, show dialog
         if (key.equals(VOICE_SETTINGS_KEY) && !mVoiceOn) {
             if (!prefs.getString(VOICE_SETTINGS_KEY, mVoiceModeOff)

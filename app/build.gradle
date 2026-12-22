@@ -1,46 +1,84 @@
-apply plugin: 'com.android.application'
+plugins {
+    id 'com.android.application'
+}
+
+// Release signing is normally done by ../build.sh with apksigner, so that the
+// keystore password never passes through Gradle. For IDE builds the same
+// settings can optionally be supplied as Gradle properties or environment
+// variables (HK_KEYSTORE_FILE, HK_KEYSTORE_PASSWORD, HK_KEY_ALIAS, HK_KEY_PASSWORD).
+def signingProp = { String name -> providers.gradleProperty(name).orElse(providers.environmentVariable(name)).getOrNull() }
+def releaseKeystore = signingProp('HK_KEYSTORE_FILE')
 
 android {
-    compileSdkVersion 26
+    namespace 'org.pocketworkstation.pckeyboard'
+    compileSdk 36
+    ndkVersion '30.0.16248370'
+
     defaultConfig {
-        applicationId 'org.pocketworkstation.pckeyboard'
-        minSdkVersion 14
-        targetSdkVersion 26
-        versionCode 1041001
-        versionName "v1.41.1"
-        testInstrumentationRunner "android.support.test.runner.AndroidJUnitRunner"
+        applicationId 'io.stateoftheart.hackerskeyboard'
+        minSdk 21
+        targetSdk 36
+        versionCode 2000000
+        versionName "v2.0.0"
+        resValue 'string', 'auto_version', versionName
+
         externalNativeBuild {
             cmake {
-                cppFlags ""
+                cppFlags ''
+                // 16 KB page size support (Android 15+ devices). Default from NDK r28,
+                // stated explicitly so that older NDKs produce compatible libraries too.
+                arguments '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
             }
         }
     }
+
+    signingConfigs {
+        if (releaseKeystore) {
+            release {
+                storeFile file(releaseKeystore)
+                storePassword signingProp('HK_KEYSTORE_PASSWORD')
+                keyAlias signingProp('HK_KEY_ALIAS')
+                keyPassword signingProp('HK_KEY_PASSWORD') ?: signingProp('HK_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // Lets a debug build live next to a release build signed with a different key.
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (releaseKeystore) {
+                signingConfig signingConfigs.release
+            }
         }
     }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        resValues true
+    }
+
     externalNativeBuild {
         cmake {
-            path "CMakeLists.txt"
+            path 'CMakeLists.txt'
+            version '3.22.1'
         }
     }
-    productFlavors {
-    }
-    lintOptions {
+
+    lint {
         checkReleaseBuilds false
-        // Or, if you prefer, you can continue to check for errors in release builds,
-        // but continue the build even when errors are found:
-        //abortOnError false
+        abortOnError false
     }
 }
 
 dependencies {
-    implementation fileTree(include: ['*.jar'], dir: 'libs')
-    implementation 'com.android.support:appcompat-v7:27.1.1'
-    implementation "com.android.support:support-compat:26.0.0"
-    testImplementation 'junit:junit:4.12'
-    androidTestImplementation 'com.android.support.test:runner:1.0.2'
-    androidTestImplementation 'com.android.support.test.espresso:espresso-core:3.0.2'
 }

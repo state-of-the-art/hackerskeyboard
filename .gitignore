@@ -9,5 +9,8 @@
 .DS_Store
 /build
 /captures
-gradle
 .externalNativeBuild
+/app/build
+/app/.cxx
+.cxx
+.kotlin

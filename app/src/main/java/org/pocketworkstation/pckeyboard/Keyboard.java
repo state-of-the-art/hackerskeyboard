@@ -155,6 +155,17 @@ public class Keyboard {
     
     private boolean mUseExtension;
 
+    /**
+     * Width of the gap between the two halves of a split keyboard, as a fraction of the
+     * keyboard width. Zero for a normal one-piece keyboard.
+     */
+    private float mSplitGapFraction;
+
+    /** Keyboard width as laid out for the full display width, set on first rescale. */
+    private int mUnscaledWidth;
+    /** Current horizontal scale, less than one if the view is narrower than the display. */
+    private float mWidthScale = 1.0f;
+
     public int mLayoutRows;
     public int mLayoutColumns;
     public int mRowCount = 1;
@@ -262,6 +273,11 @@ public class Keyboard {
          * being the most important.
          */
         public int[] codes;
+
+        /** Split keyboard mode: this key is the first one in the right half of its row. */
+        public boolean splitRight;
+        /** Index of the row this key is in, counting from the top. */
+        int rowIndex;
 
         /** Label to display */
         public CharSequence label;
@@ -440,6 +456,8 @@ public class Keyboard {
                     R.styleable.Keyboard_Key_isSticky, false);
             isCursor = a.getBoolean(
                     R.styleable.Keyboard_Key_isCursor, false);
+            splitRight = a.getBoolean(
+                    R.styleable.Keyboard_Key_splitRight, false);
 
             icon = a.getDrawable(
                     R.styleable.Keyboard_Key_keyIcon);
@@ -489,6 +507,36 @@ public class Keyboard {
             }
             //Log.i(TAG, "added key definition: " + this);
             a.recycle();
+        }
+
+        /** Horizontal start of this key's cell in the row, before gap and padding. */
+        float cellLeft() {
+            return realX;
+        }
+
+        /** Horizontal end of this key's cell in the row. */
+        float cellRight() {
+            return realX + realGap + realWidth;
+        }
+
+        /**
+         * Places the key in the cell from cellLeft to cellRight. As in the XML layout, the
+         * cell holds the gap before the key (without the constant padding), then the key.
+         */
+        void setCell(float cellLeft, float gapBefore, float cellRight) {
+            final float pad = keyboard.mHorizontalPad;
+            realX = cellLeft;
+            realGap = gapBefore + pad;
+            realWidth = Math.max(1, cellRight - cellLeft - gapBefore - pad);
+            applyScale(1.0f);
+        }
+
+        /** Sets the pixel position and size from the unscaled float values. */
+        void applyScale(float scale) {
+            final float pad = keyboard.mHorizontalPad;
+            x = Math.round((realX + realGap - pad / 2) * scale);
+            width = Math.round(realWidth * scale);
+            gap = Math.round(realGap * scale);
         }
 
         public boolean isDistinctCaps() {
@@ -634,7 +682,10 @@ public class Keyboard {
             if (popup.length() > 0) {
                 int resId = popupResId;
                 if (resId == 0) resId = R.xml.kbd_popup_template;
-                return new Keyboard(context, keyboard.mDefaultHeight, resId, popup, popupReversed, -1, padding);
+                // On a split keyboard the popup keys are narrowed like the main keys, so
+                // that the whole popup stays within reach of the thumb.
+                return new Keyboard(context, keyboard.mDefaultHeight, resId, popup, popupReversed,
+                        -1, padding, 1.0f - keyboard.mSplitGapFraction);
             } else {
                 return null;
             }
@@ -826,6 +877,21 @@ public class Keyboard {
      * @param kbHeightPercent height of the keyboard as percentage of screen height
      */
     public Keyboard(Context context, int defaultHeight, int xmlLayoutResId, int modeId, float kbHeightPercent) {
+        this(context, defaultHeight, xmlLayoutResId, modeId, kbHeightPercent, 0);
+    }
+
+    /**
+     * Creates a keyboard from the given xml key layout file. Weeds out rows
+     * that have a keyboard mode defined but don't match the specified mode.
+     * @param context the application or service context
+     * @param xmlLayoutResId the resource file that contains the keyboard layout and keys.
+     * @param modeId keyboard mode identifier
+     * @param kbHeightPercent height of the keyboard as percentage of screen height
+     * @param splitGapPercent if larger than zero, split the keyboard into a left and a right
+     * half, with a gap of this percentage of the keyboard width between them.
+     */
+    public Keyboard(Context context, int defaultHeight, int xmlLayoutResId, int modeId,
+            float kbHeightPercent, float splitGapPercent) {
         DisplayMetrics dm = context.getResources().getDisplayMetrics();
         mDisplayWidth = dm.widthPixels;
         mDisplayHeight = dm.heightPixels;
@@ -842,6 +908,9 @@ public class Keyboard {
         mKeyboardMode = modeId;
         mUseExtension = LatinIME.sKeyboardSettings.useExtension;
         loadKeyboard(context, context.getResources().getXml(xmlLayoutResId));
+        if (splitGapPercent > 0) {
+            applySplit(Math.min(splitGapPercent, 60.0f) / 100.0f);
+        }
         setEdgeFlags();
         fixAltChars(LatinIME.sKeyboardSettings.inputLocale);
     }
@@ -861,8 +930,10 @@ public class Keyboard {
      * keyboard will fit as many keys as possible in each row.
      */
     private Keyboard(Context context, int defaultHeight, int layoutTemplateResId,
-            CharSequence characters, boolean reversed, int columns, int horizontalPadding) {
+            CharSequence characters, boolean reversed, int columns, int horizontalPadding,
+            float widthScale) {
         this(context, defaultHeight, layoutTemplateResId);
+        mDefaultWidth *= widthScale;
         int x = 0;
         int y = 0;
         int column = 0;
@@ -1196,10 +1267,12 @@ public class Keyboard {
                         inKey = true;
                         key = createKeyFromXml(res, currentRow, Math.round(x), y, parser);
                         key.realX = x;
+                        key.rowIndex = mRowCount;
                         if (key.codes == null) {
                           // skip this key, adding its width to the previous one
                           if (prevKey != null) {
                               prevKey.width += key.width;
+                              prevKey.realWidth += key.width;
                           }
                         } else {
                           mKeys.add(key);
@@ -1247,16 +1320,97 @@ public class Keyboard {
         mTotalHeight = y - mDefaultVerticalGap;
     }
 
+    /**
+     * Fits the keyboard into a view that is narrower than the display, for example when
+     * a display cutout or a navigation bar is next to the keyboard.
+     */
     public void setKeyboardWidth(int newWidth) {
-        Log.i(TAG, "setKeyboardWidth newWidth=" + newWidth + ", mTotalWidth=" + mTotalWidth);
         if (newWidth <= 0) return;  // view not initialized?
-        if (mTotalWidth <= newWidth) return;  // it already fits
-        float scale = (float) newWidth / mDisplayWidth;
-        Log.i("PCKeyboard", "Rescaling keyboard: " + mTotalWidth + " => " + newWidth);
+        if (mUnscaledWidth == 0) mUnscaledWidth = mTotalWidth;
+        // Only ever shrink the keyboard. Popup keyboards are much narrower than the
+        // display they were laid out for and must stay as they are.
+        final float scale = (mUnscaledWidth <= newWidth)
+                ? 1.0f : (float) newWidth / mDisplayWidth;
+        if (scale == mWidthScale) return;
+        Log.i(TAG, "Rescaling keyboard: " + mTotalWidth + " => " + newWidth);
+        mWidthScale = scale;
         for (Key key : mKeys) {
-            key.x = Math.round(key.realX * scale);
+            key.applyScale(scale);
         }
-        mTotalWidth = newWidth;
+        mTotalWidth = (scale == 1.0f) ? mUnscaledWidth : newWidth;
+        mGridNeighbors = null;
+    }
+
+    public boolean isSplit() {
+        return mSplitGapFraction > 0;
+    }
+
+    /** The share of the keyboard width that is left empty between the two halves. */
+    public float getSplitGapFraction() {
+        return mSplitGapFraction;
+    }
+
+    /**
+     * Rearranges the keys into a left and a right block with a gap between them, for
+     * typing with both thumbs on wide screens such as unfolded foldables and tablets.
+     *
+     * All keys are narrowed by the same factor. The keys of the left block stay aligned
+     * to the left edge and those of the right block to the right edge, so the staggering
+     * of the rows is the same as on the one-piece keyboard. A space bar that lies across
+     * the middle stays in one piece and bridges the gap.
+     */
+    private void applySplit(float gapFraction) {
+        if (mKeys.isEmpty() || mDisplayWidth <= 0) return;
+        mSplitGapFraction = gapFraction;
+        final float scale = 1.0f - gapFraction;
+        final float shift = mDisplayWidth * gapFraction;
+        final float center = mDisplayWidth / 2.0f;
+        final float pad = mHorizontalPad;
+
+        final int count = mKeys.size();
+        int rowStart = 0;
+        while (rowStart < count) {
+            int rowEnd = rowStart + 1;
+            while (rowEnd < count
+                    && mKeys.get(rowEnd).rowIndex == mKeys.get(rowStart).rowIndex) {
+                ++rowEnd;
+            }
+
+            // Find the first key of the right half: the key after a space bar across the
+            // middle, else the key marked in the layout, else the first key whose centre
+            // is right of the middle.
+            int bridge = -1;
+            int firstRight = -1;
+            for (int i = rowStart; i < rowEnd; ++i) {
+                Key key = mKeys.get(i);
+                if (key.codes[0] == LatinIME.ASCII_SPACE
+                        && key.cellLeft() < center - 1.0f && key.cellRight() > center + 1.0f) {
+                    bridge = i;
+                    firstRight = i + 1;
+                    break;
+                }
+            }
+            for (int i = rowStart; firstRight < 0 && i < rowEnd; ++i) {
+                if (mKeys.get(i).splitRight) firstRight = i;
+            }
+            for (int i = rowStart; firstRight < 0 && i < rowEnd; ++i) {
+                Key key = mKeys.get(i);
+                // A key right in the middle goes to the left half.
+                if ((key.cellLeft() + key.cellRight()) / 2 > center + 1.0f) firstRight = i;
+            }
+            if (firstRight < 0) firstRight = rowEnd;
+
+            for (int i = rowStart; i < rowEnd; ++i) {
+                Key key = mKeys.get(i);
+                final float left = key.cellLeft() * scale + (i < firstRight ? 0 : shift);
+                final float right = key.cellRight() * scale
+                        + (i < firstRight && i != bridge ? 0 : shift);
+                key.setCell(left, (key.realGap - pad) * scale, right);
+            }
+            rowStart = rowEnd;
+        }
+
+        mProximityThreshold = Math.round(mProximityThreshold * scale * scale);
     }
 
     private void skipToEndOfRow(XmlResourceParser parser)

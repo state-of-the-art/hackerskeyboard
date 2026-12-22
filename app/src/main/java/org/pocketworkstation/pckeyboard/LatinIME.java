@@ -18,11 +18,10 @@ package org.pocketworkstation.pckeyboard;
 
 import org.pocketworkstation.pckeyboard.LatinIMEUtil.RingCharBuffer;
 
-import com.google.android.voiceime.VoiceRecognitionTrigger;
-
 import org.xmlpull.v1.XmlPullParserException;
 
 import android.app.AlertDialog;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -35,6 +34,11 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.content.res.XmlResourceParser;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.inputmethodservice.InputMethodService;
 import android.media.AudioManager;
 import android.os.Build;
@@ -42,11 +46,10 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Message;
 import android.os.SystemClock;
+import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceManager;
-import android.support.v4.app.NotificationCompat;
-import android.support.v4.app.NotificationManagerCompat;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.Log;
@@ -58,6 +61,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.view.inputmethod.CompletionInfo;
 import android.view.inputmethod.EditorInfo;
@@ -123,6 +128,7 @@ public class LatinIME extends InputMethodService implements
     static final String PREF_SUGGESTIONS_IN_LANDSCAPE = "suggestions_in_landscape";
     static final String PREF_HEIGHT_PORTRAIT = "settings_height_portrait";
     static final String PREF_HEIGHT_LANDSCAPE = "settings_height_landscape";
+    static final String PREF_HEIGHT_SQUARE = "settings_height_square";
     static final String PREF_HINT_MODE = "pref_hint_mode";
     static final String PREF_LONGPRESS_TIMEOUT = "pref_long_press_duration";
     static final String PREF_RENDER_MODE = "pref_render_mode";
@@ -225,11 +231,24 @@ public class LatinIME extends InputMethodService implements
     public static final GlobalKeyboardSettings sKeyboardSettings = new GlobalKeyboardSettings(); 
     static LatinIME sInstance;
     
+    // Screen classes that have their own keyboard mode and height settings.
+    private static final int SCREEN_PORTRAIT = 0;
+    private static final int SCREEN_LANDSCAPE = 1;
+    // Nearly square large screen, such as the inner screen of a foldable.
+    private static final int SCREEN_SQUARE = 2;
+    private static final int SQUARE_SCREEN_MIN_DP = 450;
+    private static final float SQUARE_SCREEN_MAX_ASPECT = 1.25f;
+    private static final int WIDE_SCREEN_MIN_DP = 600;
+
     private int mHeightPortrait;
     private int mHeightLandscape;
+    private int mHeightSquare;
     private int mNumKeyboardModes = 3;
     private int mKeyboardModeOverridePortrait;
     private int mKeyboardModeOverrideLandscape;
+    private int mKeyboardModeOverrideSquare;
+    private int mScreenWidthDp;
+    private int mScreenHeightDp;
     private int mCorrectionMode;
     private boolean mEnableVoice = true;
     private boolean mVoiceOnPrimary;
@@ -363,6 +382,8 @@ public class LatinIME extends InputMethodService implements
         mResources = getResources();
         final Configuration conf = mResources.getConfiguration();
         mOrientation = conf.orientation;
+        mScreenWidthDp = conf.screenWidthDp;
+        mScreenHeightDp = conf.screenHeightDp;
         final SharedPreferences prefs = PreferenceManager
                 .getDefaultSharedPreferences(this);
         mLanguageSwitcher = new LanguageSwitcher(this);
@@ -390,6 +411,7 @@ public class LatinIME extends InputMethodService implements
                 res.getBoolean(R.bool.default_suggestions_in_landscape));
         mHeightPortrait = getHeight(prefs, PREF_HEIGHT_PORTRAIT, res.getString(R.string.default_height_portrait));
         mHeightLandscape = getHeight(prefs, PREF_HEIGHT_LANDSCAPE, res.getString(R.string.default_height_landscape));
+        mHeightSquare = getHeight(prefs, PREF_HEIGHT_SQUARE, res.getString(R.string.default_height_square));
         LatinIME.sKeyboardSettings.hintMode = Integer.parseInt(prefs.getString(PREF_HINT_MODE, res.getString(R.string.default_hint_mode)));
         LatinIME.sKeyboardSettings.longpressTimeout = getPrefInt(prefs, PREF_LONGPRESS_TIMEOUT, res.getString(R.string.default_long_press_duration));
         LatinIME.sKeyboardSettings.renderMode = getPrefInt(prefs, PREF_RENDER_MODE, res.getString(R.string.default_render_mode));
@@ -412,7 +434,7 @@ public class LatinIME extends InputMethodService implements
         pFilter.addAction("android.intent.action.PACKAGE_ADDED");
         pFilter.addAction("android.intent.action.PACKAGE_REPLACED");
         pFilter.addAction("android.intent.action.PACKAGE_REMOVED");
-        registerReceiver(mPluginManager, pFilter);
+        registerInternalReceiver(mPluginManager, pFilter);
 
         LatinIMEUtil.GCUtils.getInstance().reset();
         boolean tryGC = true;
@@ -431,7 +453,7 @@ public class LatinIME extends InputMethodService implements
         // register to receive ringer mode changes for silent mode
         IntentFilter filter = new IntentFilter(
                 AudioManager.RINGER_MODE_CHANGED_ACTION);
-        registerReceiver(mReceiver, filter);
+        registerInternalReceiver(mReceiver, filter);
         prefs.registerOnSharedPreferenceChangeListener(this);
         setNotification(mKeyboardNotification);
     }
@@ -445,18 +467,88 @@ public class LatinIME extends InputMethodService implements
     
     private void updateKeyboardOptions() {
         //Log.i(TAG, "setFullKeyboardOptions " + fullInPortrait + " " + heightPercentPortrait + " " + heightPercentLandscape);
-        boolean isPortrait = isPortrait();
+        final int screen = getScreenClass();
         int kbMode;
+        int screenHeightPercent;
         mNumKeyboardModes = sKeyboardSettings.compactModeEnabled ? 3 : 2; // FIXME!
-        if (isPortrait) {
-            kbMode = getKeyboardModeNum(sKeyboardSettings.keyboardModePortrait, mKeyboardModeOverridePortrait);
-        } else {
+        switch (screen) {
+        case SCREEN_SQUARE:
+            kbMode = getKeyboardModeNum(sKeyboardSettings.keyboardModeSquare, mKeyboardModeOverrideSquare);
+            screenHeightPercent = mHeightSquare;
+            break;
+        case SCREEN_LANDSCAPE:
             kbMode = getKeyboardModeNum(sKeyboardSettings.keyboardModeLandscape, mKeyboardModeOverrideLandscape);
+            screenHeightPercent = mHeightLandscape;
+            break;
+        default:
+            kbMode = getKeyboardModeNum(sKeyboardSettings.keyboardModePortrait, mKeyboardModeOverridePortrait);
+            screenHeightPercent = mHeightPortrait;
+            break;
         }
         // Convert overall keyboard height to per-row percentage
-        int screenHeightPercent = isPortrait ? mHeightPortrait : mHeightLandscape;
         LatinIME.sKeyboardSettings.keyboardMode = kbMode;
         LatinIME.sKeyboardSettings.keyboardHeightPercent = (float) screenHeightPercent;
+        LatinIME.sKeyboardSettings.splitGapPercent =
+                isSplitWanted(screen) ? sKeyboardSettings.splitGapPref : 0;
+    }
+
+    private int getScreenClass() {
+        if (isSquareScreen()) return SCREEN_SQUARE;
+        return isPortrait() ? SCREEN_PORTRAIT : SCREEN_LANDSCAPE;
+    }
+
+    /** Large screen that's about as wide as it's high, like an unfolded foldable. */
+    private boolean isSquareScreen() {
+        final int shortSide = Math.min(mScreenWidthDp, mScreenHeightDp);
+        final int longSide = Math.max(mScreenWidthDp, mScreenHeightDp);
+        return shortSide >= SQUARE_SCREEN_MIN_DP
+                && longSide <= shortSide * SQUARE_SCREEN_MAX_ASPECT;
+    }
+
+    private boolean isSplitWanted(int screenClass) {
+        final String mode = sKeyboardSettings.splitMode;
+        if ("always".equals(mode)) return true;
+        if ("wide".equals(mode)) {
+            return screenClass == SCREEN_SQUARE || mScreenWidthDp >= WIDE_SCREEN_MIN_DP;
+        }
+        if ("square".equals(mode)) return screenClass == SCREEN_SQUARE;
+        return false;
+    }
+
+    /** Switches to the next keyboard mode (4-row, compact, full) on the current screen. */
+    private void cycleKeyboardModeOverride() {
+        switch (getScreenClass()) {
+        case SCREEN_SQUARE:
+            mKeyboardModeOverrideSquare = (mKeyboardModeOverrideSquare + 1) % mNumKeyboardModes;
+            break;
+        case SCREEN_LANDSCAPE:
+            mKeyboardModeOverrideLandscape = (mKeyboardModeOverrideLandscape + 1) % mNumKeyboardModes;
+            break;
+        default:
+            mKeyboardModeOverridePortrait = (mKeyboardModeOverridePortrait + 1) % mNumKeyboardModes;
+            break;
+        }
+    }
+
+    private void resetKeyboardModeOverride() {
+        mKeyboardModeOverridePortrait = 0;
+        mKeyboardModeOverrideLandscape = 0;
+        mKeyboardModeOverrideSquare = 0;
+    }
+
+    /** Changes the keyboard height for the current screen, in percent of the screen height. */
+    private void adjustKeyboardHeight(int delta) {
+        switch (getScreenClass()) {
+        case SCREEN_SQUARE:
+            mHeightSquare = Math.max(15, Math.min(70, mHeightSquare + delta));
+            break;
+        case SCREEN_LANDSCAPE:
+            mHeightLandscape = Math.max(15, Math.min(70, mHeightLandscape + delta));
+            break;
+        default:
+            mHeightPortrait = Math.max(15, Math.min(70, mHeightPortrait + delta));
+            break;
+        }
     }
 
     private void createNotificationChannel() {
@@ -475,67 +567,150 @@ public class LatinIME extends InputMethodService implements
         }
     }
 
+    /**
+     * Registers a receiver that only needs broadcasts from the system or from this app.
+     * Android 14+ requires the exported state to be explicit.
+     */
+    private void registerInternalReceiver(BroadcastReceiver receiver, IntentFilter filter) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(receiver, filter);
+        }
+    }
+
+    /** Shows the keyboard on request of the user, e.g. from the permanent notification. */
+    void showKeyboardOnRequest() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            requestShowSelf(InputMethodManager.SHOW_FORCED);
+        } else {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.showSoftInputFromInputMethod(mToken, InputMethodManager.SHOW_FORCED);
+            }
+        }
+    }
+
+    /**
+     * With gesture navigation the system adds a bar below the keyboard, with buttons to
+     * close the keyboard and to switch to another one. It is drawn inside the keyboard's
+     * own window, as its caption bar, and can be hidden from Android 14 on. The keyboard
+     * can still be closed with the back gesture or the swipe down action, and the options
+     * menu has the input method picker.
+     */
+    void updateSystemKeyboardBar() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return;
+        final Window window = getWindow() == null ? null : getWindow().getWindow();
+        final WindowInsetsController controller =
+                window == null ? null : window.getInsetsController();
+        if (controller == null) return;
+        if (sKeyboardSettings.hideSystemBar) {
+            controller.hide(WindowInsets.Type.captionBar());
+        } else {
+            controller.show(WindowInsets.Type.captionBar());
+        }
+    }
+
+    /**
+     * The navigation bar is transparent and drawn over the keyboard from Android 15 on.
+     * Use dark navigation bar icons if the keyboard theme has a light background.
+     */
+    void updateNavigationBarAppearance(View inputView) {
+        updateSystemKeyboardBar();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return;
+        final Window window = getWindow() == null ? null : getWindow().getWindow();
+        final WindowInsetsController controller =
+                window == null ? null : window.getInsetsController();
+        if (controller == null) return;
+        final int light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        controller.setSystemBarsAppearance(hasLightBackground(inputView) ? light : 0, light);
+    }
+
+    private static boolean hasLightBackground(View view) {
+        final Drawable background = view.getBackground();
+        if (background == null) return false;
+        final int size = 8;
+        final Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        final Rect oldBounds = background.copyBounds();
+        background.setBounds(0, 0, size, size);
+        background.draw(new Canvas(bitmap));
+        background.setBounds(oldBounds);
+        final int color = bitmap.getPixel(size / 2, size - 1);
+        bitmap.recycle();
+        if (Color.alpha(color) < 128) return false;  // transparent themes: unknown
+        final float luminance = (0.299f * Color.red(color) + 0.587f * Color.green(color)
+                + 0.114f * Color.blue(color)) / 255.0f;
+        return luminance > 0.6f;
+    }
+
+    /** Posts the permanent notification again, after the user allowed notifications. */
+    void refreshNotification() {
+        setNotification(mKeyboardNotification);
+    }
+
+    /** Voice key: hand over to an installed voice input method, if any. */
+    private void startVoiceInput() {
+        if (mVoiceRecognitionTrigger == null
+                || !mVoiceRecognitionTrigger.startVoiceRecognition(mToken)) {
+            Toast.makeText(this, R.string.voice_not_installed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @SuppressWarnings("deprecation")
     private void setNotification(boolean visible) {
-        String ns = Context.NOTIFICATION_SERVICE;
-        NotificationManager mNotificationManager = (NotificationManager) getSystemService(ns);
+        NotificationManager notificationManager =
+                (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
 
-        if (visible && mNotificationReceiver == null) {
-            createNotificationChannel();
-            int icon = R.drawable.icon;
-            CharSequence text = "Keyboard notification enabled.";
-            long when = System.currentTimeMillis();
+        if (visible) {
+            if (mNotificationReceiver == null) {
+                createNotificationChannel();
+                mNotificationReceiver = new NotificationReceiver(this);
+                final IntentFilter pFilter = new IntentFilter(NotificationReceiver.ACTION_SHOW);
+                registerInternalReceiver(mNotificationReceiver, pFilter);
+            }
 
-            // TODO: clean this up?
-            mNotificationReceiver = new NotificationReceiver(this);
-            final IntentFilter pFilter = new IntentFilter(NotificationReceiver.ACTION_SHOW);
-            pFilter.addAction(NotificationReceiver.ACTION_SETTINGS);
-            registerReceiver(mNotificationReceiver, pFilter);
-            
-            Intent notificationIntent = new Intent(NotificationReceiver.ACTION_SHOW);
-            PendingIntent contentIntent = PendingIntent.getBroadcast(getApplicationContext(), 1, notificationIntent, 0);
-            //PendingIntent contentIntent = PendingIntent.getActivity(this, 0, notificationIntent, 0);
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                piFlags |= PendingIntent.FLAG_IMMUTABLE;
+            }
 
-            Intent configIntent = new Intent(NotificationReceiver.ACTION_SETTINGS);
-            PendingIntent configPendingIntent =
-                    PendingIntent.getBroadcast(getApplicationContext(), 2, configIntent, 0);
+            // The broadcast stays inside this app: explicit package, non-exported receiver.
+            Intent notificationIntent = new Intent(NotificationReceiver.ACTION_SHOW)
+                    .setPackage(getPackageName());
+            PendingIntent contentIntent = PendingIntent.getBroadcast(
+                    getApplicationContext(), 1, notificationIntent, piFlags);
 
-            String title = "Show Hacker's Keyboard";
-            String body = "Select this to open the keyboard. Disable in settings.";
+            // Activities can't be started from a notification's broadcast receiver
+            // since Android 12 ("notification trampoline"), so open settings directly.
+            Intent configIntent = new Intent(this, LatinIMESettings.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent configPendingIntent = PendingIntent.getActivity(
+                    getApplicationContext(), 2, configIntent, piFlags);
 
-            NotificationCompat.Builder mBuilder = new NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-                    .setSmallIcon(R.drawable.icon_hk_notification)
+            Notification.Builder builder;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                builder = new Notification.Builder(this, NOTIFICATION_CHANNEL_ID);
+            } else {
+                builder = new Notification.Builder(this);
+            }
+            builder.setSmallIcon(R.drawable.icon_hk_notification)
                     .setColor(0xff220044)
-                    .setAutoCancel(false) //Make this notification automatically dismissed when the user touches it -> false.
-                    .setTicker(text)
-                    .setContentTitle(title)
-                    .setContentText(body)
+                    .setAutoCancel(false)
+                    .setTicker(getString(R.string.notification_ticker))
+                    .setContentTitle(getString(R.string.notification_title))
+                    .setContentText(getString(R.string.notification_text))
                     .setContentIntent(contentIntent)
                     .setOngoing(true)
-                    .addAction(R.drawable.icon_hk_notification, getString(R.string.notification_action_settings),
-                            configPendingIntent)
-                    .setPriority(NotificationCompat.PRIORITY_DEFAULT);
+                    .addAction(R.drawable.icon_hk_notification,
+                            getString(R.string.notification_action_settings),
+                            configPendingIntent);
 
-            /*
-            Notification notification = new Notification.Builder(getApplicationContext())
-                    .setAutoCancel(false) //Make this notification automatically dismissed when the user touches it -> false.
-                    .setTicker(text)
-                    .setContentTitle(title)
-                    .setContentText(body)
-                    .setWhen(when)
-                    .setSmallIcon(icon)
-                    .setContentIntent(contentIntent)
-                    .getNotification();
-            notification.flags |= Notification.FLAG_ONGOING_EVENT | Notification.FLAG_NO_CLEAR;
-            mNotificationManager.notify(ID, notification);
-            */
-
-            NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
-
-            // notificationId is a unique int for each notification that you must define
-            notificationManager.notify(NOTIFICATION_ONGOING_ID, mBuilder.build());
+            // Without the POST_NOTIFICATIONS permission (Android 13+) this is silently
+            // dropped by the system; the settings screen asks for the permission.
+            notificationManager.notify(NOTIFICATION_ONGOING_ID, builder.build());
 
         } else if (mNotificationReceiver != null) {
-            mNotificationManager.cancel(NOTIFICATION_ONGOING_ID);
+            notificationManager.cancel(NOTIFICATION_ONGOING_ID);
             unregisterReceiver(mNotificationReceiver);
             mNotificationReceiver = null;
         }
@@ -679,13 +854,18 @@ public class LatinIME extends InputMethodService implements
                 reloadKeyboards();
             }
         }
-        // If orientation changed while predicting, commit the change
-        if (conf.orientation != mOrientation) {
+        // If the orientation or the screen size changed while predicting, commit the
+        // change. The size changes without a rotation when a foldable is opened or closed.
+        if (conf.orientation != mOrientation
+                || conf.screenWidthDp != mScreenWidthDp
+                || conf.screenHeightDp != mScreenHeightDp) {
             InputConnection ic = getCurrentInputConnection();
             commitTyped(ic, true);
             if (ic != null)
                 ic.finishComposingText(); // For voice input
             mOrientation = conf.orientation;
+            mScreenWidthDp = conf.screenWidthDp;
+            mScreenHeightDp = conf.screenHeightDp;
             reloadKeyboards();
             removeCandidateViewContainer();
         }
@@ -764,6 +944,7 @@ public class LatinIME extends InputMethodService implements
         sKeyboardSettings.editorFieldName = attribute.fieldName;
         sKeyboardSettings.editorFieldId = attribute.fieldId;
         sKeyboardSettings.editorInputType = attribute.inputType;
+        updateSystemKeyboardBar();
 
         //Log.i("PCKeyboard", "onStartInputView " + attribute + ", inputType= " + Integer.toHexString(attribute.inputType) + ", restarting=" + restarting);
         LatinKeyboardView inputView = mKeyboardSwitcher.getInputView();
@@ -814,8 +995,7 @@ public class LatinIME extends InputMethodService implements
         mEnteredText = null;
         mSuggestionForceOn = false;
         mSuggestionForceOff = false;
-        mKeyboardModeOverridePortrait = 0;
-        mKeyboardModeOverrideLandscape = 0;
+        resetKeyboardModeOverride();
         sKeyboardSettings.useExtension = false;
 
         switch (attribute.inputType & EditorInfo.TYPE_MASK_CLASS) {
@@ -2007,10 +2187,7 @@ public class LatinIME extends InputMethodService implements
             toggleLanguage(false, false);
             break;
         case LatinKeyboardView.KEYCODE_VOICE:
-            if (mVoiceRecognitionTrigger.isInstalled()) {
-                mVoiceRecognitionTrigger.startVoiceRecognition();
-            }
-            //startListening(false /* was a button press, was not a swipe */);
+            startVoiceInput();
             break;
         case 9 /* Tab */:
             if (processMultiKey(primaryCode)) {
@@ -2935,6 +3112,9 @@ public class LatinIME extends InputMethodService implements
         
         // Apply globally handled shared prefs
         sKeyboardSettings.sharedPreferenceChanged(sharedPreferences, key);
+        if ("pref_hide_system_bar".equals(key)) {
+            updateSystemKeyboardBar();
+        }
         if (sKeyboardSettings.hasFlag(GlobalKeyboardSettings.FLAG_PREF_NEED_RELOAD)) {
             needReload = true;
         }
@@ -2945,8 +3125,7 @@ public class LatinIME extends InputMethodService implements
             mKeyboardSwitcher.recreateInputView();
         }
         if (sKeyboardSettings.hasFlag(GlobalKeyboardSettings.FLAG_PREF_RESET_MODE_OVERRIDE)) {
-            mKeyboardModeOverrideLandscape = 0;
-            mKeyboardModeOverridePortrait = 0;
+            resetKeyboardModeOverride();
         }
         if (sKeyboardSettings.hasFlag(GlobalKeyboardSettings.FLAG_PREF_RESET_KEYBOARDS)) {
             toggleLanguage(true, true);
@@ -3011,6 +3190,10 @@ public class LatinIME extends InputMethodService implements
             mHeightLandscape = getHeight(sharedPreferences,
                     PREF_HEIGHT_LANDSCAPE, res.getString(R.string.default_height_landscape));
             needReload = true;
+        } else if (PREF_HEIGHT_SQUARE.equals(key)) {
+            mHeightSquare = getHeight(sharedPreferences,
+                    PREF_HEIGHT_SQUARE, res.getString(R.string.default_height_square));
+            needReload = true;
         } else if (PREF_HINT_MODE.equals(key)) {
             LatinIME.sKeyboardSettings.hintMode = Integer.parseInt(sharedPreferences.getString(PREF_HINT_MODE,
                     res.getString(R.string.default_hint_mode)));
@@ -3070,32 +3253,16 @@ public class LatinIME extends InputMethodService implements
         } else if (action.equals("lang_next")) {
             toggleLanguage(false, true);
         } else if (action.equals("full_mode")) {
-            if (isPortrait()) {
-                mKeyboardModeOverridePortrait = (mKeyboardModeOverridePortrait + 1) % mNumKeyboardModes;
-            } else {
-                mKeyboardModeOverrideLandscape = (mKeyboardModeOverrideLandscape + 1) % mNumKeyboardModes;
-            }
+            cycleKeyboardModeOverride();
             toggleLanguage(true, true);
         } else if (action.equals("extension")) {
             sKeyboardSettings.useExtension = !sKeyboardSettings.useExtension;
             reloadKeyboards();
         } else if (action.equals("height_up")) {
-            if (isPortrait()) {
-                mHeightPortrait += 5;
-                if (mHeightPortrait > 70) mHeightPortrait = 70;
-            } else {
-                mHeightLandscape += 5;
-                if (mHeightLandscape > 70) mHeightLandscape = 70;                
-            }
+            adjustKeyboardHeight(5);
             toggleLanguage(true, true);
         } else if (action.equals("height_down")) {
-            if (isPortrait()) {
-                mHeightPortrait -= 5;
-                if (mHeightPortrait < 15) mHeightPortrait = 15;
-            } else {
-                mHeightLandscape -= 5;
-                if (mHeightLandscape < 15) mHeightLandscape = 15;                
-            }
+            adjustKeyboardHeight(-5);
             toggleLanguage(true, true);
         } else {
             Log.i(TAG, "Unsupported swipe action config: " + action);
@@ -3311,7 +3478,12 @@ public class LatinIME extends InputMethodService implements
     void vibrate(int len) {
         Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         if (v != null) {
-            v.vibrate(len);
+            if (len <= 0) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createOneShot(len, VibrationEffect.DEFAULT_AMPLITUDE));
+            } else {
+                v.vibrate(len);
+            }
             return;
         }
 

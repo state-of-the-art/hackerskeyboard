@@ -56,7 +56,8 @@
             android:keyLabel="F4" />
         <Key
             android:keyWidth="8.035714%p"            
-            android:keyLabel="7" />
+            android:keyLabel="7"
+            android:splitRight="true" />
         <Key
             android:keyWidth="8.035714%p"            
             android:keyLabel="8" />
@@ -112,7 +113,8 @@
 
         <Key
             android:keyWidth="8.035714%p"
-            android:keyLabel="4" />
+            android:keyLabel="4"
+            android:splitRight="true" />
         <Key
             android:keyWidth="8.035714%p"
             android:keyLabel="5" />
@@ -174,7 +176,8 @@
 
         <Key
             android:keyWidth="8.035714%p"
-            android:keyLabel="1" />
+            android:keyLabel="1"
+            android:splitRight="true" />
         <Key
             android:keyWidth="8.035714%p"
             android:keyLabel="2" />
@@ -233,7 +236,8 @@
 
         <Key
             android:keyWidth="8.035714%p"
-            android:keyLabel="0" />
+            android:keyLabel="0"
+            android:splitRight="true" />
         <Key
             android:keyWidth="8.035714%p"
             android:keyLabel="," />

@@ -44,6 +44,12 @@ public final class GlobalKeyboardSettings {
     public String suggestedPunctuation = "!?,.";
     public int keyboardModePortrait = 0;
     public int keyboardModeLandscape = 2;
+    public int keyboardModeSquare = 2;
+    // Split keyboard: "never", "square", "wide" or "always"
+    public String splitMode = "square";
+    public boolean hideSystemBar = true;
+    // Gap between the halves of the split keyboard, percent of the screen width
+    public int splitGapPref = 20;
     public boolean compactModeEnabled = true;  // always on
     public int ctrlAOverride = 0;
     public int chordingCtrlKey = 0;
@@ -71,6 +77,9 @@ public final class GlobalKeyboardSettings {
     //
     // Read by LatinKeyboardView and KeyboardSwitcher
     public float keyboardHeightPercent = 40.0f; // percent of screen height
+    // Gap between the halves of the split keyboard in percent of the screen width,
+    // zero if the keyboard isn't split on the current screen.
+    public float splitGapPercent = 0.0f;
     //
     // Read by LatinKeyboardBaseView
     public int hintMode = 0;
@@ -131,6 +140,32 @@ public final class GlobalKeyboardSettings {
             public void set(String val) { keyboardModeLandscape = Integer.valueOf(val); }
             public String getDefault() { return res.getString(R.string.default_keyboard_mode_landscape); }
             public int getFlags() { return FLAG_PREF_RESET_KEYBOARDS | FLAG_PREF_RESET_MODE_OVERRIDE; }
+        });
+
+        addStringPref("pref_keyboard_mode_square", new StringPref() {
+            public void set(String val) { keyboardModeSquare = Integer.valueOf(val); }
+            public String getDefault() { return res.getString(R.string.default_keyboard_mode_square); }
+            public int getFlags() { return FLAG_PREF_RESET_KEYBOARDS | FLAG_PREF_RESET_MODE_OVERRIDE; }
+        });
+
+        addStringPref("pref_split_mode", new StringPref() {
+            public void set(String val) { splitMode = val; }
+            public String getDefault() { return res.getString(R.string.default_split_mode); }
+            public int getFlags() { return FLAG_PREF_RESET_KEYBOARDS; }
+        });
+
+        addStringPref("pref_split_gap", new StringPref() {
+            public void set(String val) {
+                splitGapPref = Math.max(5, Math.min(50, LatinIME.getIntFromString(val, 20)));
+            }
+            public String getDefault() { return res.getString(R.string.default_split_gap); }
+            public int getFlags() { return FLAG_PREF_RESET_KEYBOARDS; }
+        });
+
+        addBooleanPref("pref_hide_system_bar", new BooleanPref() {
+            public void set(boolean val) { hideSystemBar = val; }
+            public boolean getDefault() { return res.getBoolean(R.bool.default_hide_system_bar); }
+            public int getFlags() { return FLAG_PREF_NONE; }
         });
 
         addStringPref("pref_slide_keys_int", new StringPref() {

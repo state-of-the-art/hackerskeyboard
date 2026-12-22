@@ -402,6 +402,28 @@
         <item>2</item>
     </string-array>
 
+    <!-- Split keyboard and settings for nearly square screens (unfolded foldables) -->
+    <string name="title_split_settings">Split keyboard and foldable screens</string>
+    <string name="title_split_mode">Split keyboard</string>
+    <string-array name="split_mode_entries">
+        <item>Never</item>
+        <item>On square screens (unfolded foldable)</item>
+        <item>On square and wide screens (tablets)</item>
+        <item>Always</item>
+    </string-array>
+    <string-array name="split_mode_values" translatable="false">
+        <item>never</item>
+        <item>square</item>
+        <item>wide</item>
+        <item>always</item>
+    </string-array>
+    <string name="title_hide_system_bar">Hide the system bar below the keyboard</string>
+    <string name="summary_hide_system_bar_true">Hidden. Close the keyboard with the back gesture or the swipe down action.</string>
+    <string name="summary_hide_system_bar_false">The system shows its buttons to close and to switch the keyboard</string>
+    <string name="title_split_gap">Gap between the keyboard halves</string>
+    <string name="title_keyboard_mode_square">Keyboard mode, square screen</string>
+    <string name="title_keyboard_height_square">Keyboard height, square screen</string>
+
     <string name="title_ctrl_a_override">Ctrl-A (select all) override</string>
     <string name="toast_ctrl_a_override_info">Ctrl-A is disabled. Use Ctrl-Alt-A instead, or enable it in settings.</string>
     <string name="default_ctrl_a_override">0</string>
@@ -678,4 +700,7 @@
     <string name="notification_channel_name">Hacker\'s Keyboard</string>
     <string name="notification_channel_description">Hacker\'s Keyboard</string>
     <string name="notification_action_settings">Settings</string>
+    <string name="notification_ticker">Keyboard notification enabled.</string>
+    <string name="notification_title">Show Hacker\'s Keyboard</string>
+    <string name="notification_text">Select this to open the keyboard. Disable in settings.</string>
 </resources>

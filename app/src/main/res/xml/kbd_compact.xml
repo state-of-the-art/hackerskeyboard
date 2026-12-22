@@ -76,6 +76,7 @@
             />
         <Key
             android:keyLabel="6"
+            android:splitRight="true"
             android:shiftLabel="^"
             android:popupKeyboard="@xml/kbd_popup_template"
             android:popupCharacters="+"
@@ -137,6 +138,7 @@
             android:popupCharacters="@string/alternates_for_t" />
         <Key
             android:keyLabel="y"
+            android:splitRight="true"
             android:popupKeyboard="@xml/kbd_popup_template"
             android:popupCharacters="@string/alternates_for_y" />
         <Key
@@ -187,6 +189,7 @@
             android:popupCharacters="@string/alternates_for_g" />
         <Key
             android:keyLabel="h"
+            android:splitRight="true"
             android:popupKeyboard="@xml/kbd_popup_template"
             android:popupCharacters="@string/alternates_for_h" />
         <Key
@@ -240,6 +243,7 @@
             android:popupCharacters="@string/alternates_for_b" />
         <Key
             android:keyLabel="n"
+            android:splitRight="true"
             android:popupKeyboard="@xml/kbd_popup_template"
             android:popupCharacters="@string/alternates_for_n" />
         <Key

@@ -329,6 +329,21 @@
         <item>5 рядов (Полная)</item>
     </string-array>
 
+    <string name="title_split_settings">Разделённая клавиатура и складные экраны</string>
+    <string name="title_split_mode">Разделять клавиатуру</string>
+    <string-array name="split_mode_entries">
+        <item>Никогда</item>
+        <item>На квадратном экране (раскрытый складной телефон)</item>
+        <item>На квадратных и широких экранах (планшеты)</item>
+        <item>Всегда</item>
+    </string-array>
+    <string name="title_hide_system_bar">Скрыть системную панель под клавиатурой</string>
+    <string name="summary_hide_system_bar_true">Скрыта. Клавиатура закрывается жестом «назад» или свайпом вниз.</string>
+    <string name="summary_hide_system_bar_false">Система показывает кнопки закрытия и смены клавиатуры</string>
+    <string name="title_split_gap">Зазор между половинами клавиатуры</string>
+    <string name="title_keyboard_mode_square">Квадратный экран</string>
+    <string name="title_keyboard_height_square">Высота, квадратный экран</string>
+
     <string name="title_ctrl_a_override">Настройки Ctrl-A</string>
     <string name="toast_ctrl_a_override_info">Ctrl-A отключен! Используйте Ctrl-Alt-A или включите Ctrl-A в настройках.</string>
 

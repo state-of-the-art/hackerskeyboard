@@ -23,4 +23,9 @@
     <string name="default_height_landscape">55%</string>
     <string name="default_keyboard_mode_portrait">0</string>
     <string name="default_keyboard_mode_landscape">2</string>
+    <!-- Nearly square screens, such as unfolded foldables -->
+    <string name="default_height_square">42%</string>
+    <string name="default_keyboard_mode_square">2</string>
+    <string name="default_split_mode">square</string>
+    <string name="default_split_gap">20%</string>
 </resources>

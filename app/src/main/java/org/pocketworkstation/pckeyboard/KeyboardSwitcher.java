@@ -19,9 +19,14 @@ package org.pocketworkstation.pckeyboard;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.graphics.Insets;
+import android.os.Build;
 import android.preference.PreferenceManager;
 import android.util.Log;
 import android.view.InflateException;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
 
 import java.lang.ref.SoftReference;
 import java.util.Arrays;
@@ -228,6 +233,7 @@ public class KeyboardSwitcher implements
         public final boolean mHasVoice;
         public final float mKeyboardHeightPercent;
         public final boolean mUsingExtension;
+        public final float mSplitGapPercent;
 
         private final int mHashCode;
 
@@ -239,6 +245,9 @@ public class KeyboardSwitcher implements
             this.mHasVoice = hasVoice;
             this.mKeyboardHeightPercent = LatinIME.sKeyboardSettings.keyboardHeightPercent;
             this.mUsingExtension = LatinIME.sKeyboardSettings.useExtension;
+            // The phone number pads have too few columns to be worth splitting.
+            this.mSplitGapPercent = (xml == KBD_PHONE || xml == KBD_PHONE_SYMBOLS)
+                    ? 0 : LatinIME.sKeyboardSettings.splitGapPercent;
 
             this.mHashCode = Arrays.hashCode(new Object[] { xml, mode,
                     enableShiftLock, hasVoice });
@@ -254,6 +263,7 @@ public class KeyboardSwitcher implements
                     && other.mXml == this.mXml
                     && other.mKeyboardMode == this.mKeyboardMode
                     && other.mUsingExtension == this.mUsingExtension
+                    && other.mSplitGapPercent == this.mSplitGapPercent
                     && other.mEnableShiftLock == this.mEnableShiftLock
                     && other.mHasVoice == this.mHasVoice;
         }
@@ -331,7 +341,7 @@ public class KeyboardSwitcher implements
             conf.locale = LatinIME.sKeyboardSettings.inputLocale;
             orig.updateConfiguration(conf, null);
             keyboard = new LatinKeyboard(mInputMethodService, id.mXml,
-                    id.mKeyboardMode, id.mKeyboardHeightPercent);
+                    id.mKeyboardMode, id.mKeyboardHeightPercent, id.mSplitGapPercent);
             keyboard.setVoiceMode(hasVoiceButton(id.mXml == R.xml.kbd_symbols), mHasVoice);
             keyboard.setLanguageSwitcher(mLanguageSwitcher, mIsAutoCompletionActive);
 //            if (isFullMode()) {
@@ -639,14 +649,47 @@ public class KeyboardSwitcher implements
             mInputView.setExtensionLayoutResId(THEMES[newLayout]);
             mInputView.setOnKeyboardActionListener(mInputMethodService);
             mInputView.setPadding(0, 0, 0, 0);
+            fitSystemBars(mInputView);
             mLayoutId = newLayout;
         }
         mInputMethodService.mHandler.post(new Runnable() {
             public void run() {
                 if (mInputView != null) {
                     mInputMethodService.setInputView(mInputView);
+                    mInputMethodService.updateNavigationBarAppearance(mInputView);
                 }
                 mInputMethodService.updateInputViewShown();
+            }
+        });
+    }
+
+    /**
+     * Keeps the keys clear of the system bars. From Android 15 the input method window
+     * is drawn edge to edge, so it extends below the navigation bar. The keyboard
+     * background still fills that area, the keys are moved up by the bottom padding.
+     */
+    private static void fitSystemBars(View inputView) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return;
+        inputView.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                final Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                if (v.getPaddingBottom() != bars.bottom) {
+                    v.setPadding(0, 0, 0, bars.bottom);
+                }
+                // Touch positions are relative to the view, so horizontal insets are
+                // margins rather than padding.
+                final ViewGroup.LayoutParams lp = v.getLayoutParams();
+                if (lp instanceof ViewGroup.MarginLayoutParams) {
+                    final ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) lp;
+                    if (mlp.leftMargin != bars.left || mlp.rightMargin != bars.right) {
+                        mlp.leftMargin = bars.left;
+                        mlp.rightMargin = bars.right;
+                        v.setLayoutParams(mlp);
+                    }
+                }
+                return insets;
             }
         });
     }

@@ -87,6 +87,7 @@
             android:popupCharacters="@string/key_ae05_alt" />
         <Key
             android:keyLabel="@string/key_ae06_main"
+            android:splitRight="true"
             android:shiftLabel="@string/key_ae06_shift"
             android:popupKeyboard="@xml/kbd_popup_narrow_template"
             android:popupCharacters="@string/key_ae06_alt" />
@@ -163,6 +164,7 @@
             android:popupCharacters="@string/key_ad05_alt" />
         <Key
             android:keyLabel="@string/key_ad06_main"
+            android:splitRight="true"
             android:shiftLabel="@string/key_ad06_shift"
             android:popupKeyboard="@xml/kbd_popup_template"
             android:popupCharacters="@string/key_ad06_alt" />
@@ -240,6 +242,7 @@
             android:popupCharacters="@string/key_ac05_alt" />
         <Key
             android:keyLabel="@string/key_ac06_main"
+            android:splitRight="true"
             android:shiftLabel="@string/key_ac06_shift"
             android:popupKeyboard="@xml/kbd_popup_template"
             android:popupCharacters="@string/key_ac06_alt" />
@@ -312,6 +315,7 @@
             android:popupCharacters="@string/key_ab05_alt" />
         <Key
             android:keyLabel="@string/key_ab06_main"
+            android:splitRight="true"
             android:shiftLabel="@string/key_ab06_shift"
             android:popupKeyboard="@xml/kbd_popup_template"
             android:popupCharacters="@string/key_ab06_alt" />
