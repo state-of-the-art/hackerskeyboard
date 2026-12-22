@@ -45,6 +45,8 @@ public final class GlobalKeyboardSettings {
     public int keyboardModePortrait = 0;
     public int keyboardModeLandscape = 2;
     public int keyboardModeSquare = 2;
+    // Keep the keyboard mode that the user switched to for the app it was chosen in
+    public boolean rememberAppLayout = true;
     // Split keyboard: "never", "square", "wide" or "always"
     public String splitMode = "square";
     public boolean hideSystemBar = true;
@@ -146,6 +148,12 @@ public final class GlobalKeyboardSettings {
             public void set(String val) { keyboardModeSquare = Integer.valueOf(val); }
             public String getDefault() { return res.getString(R.string.default_keyboard_mode_square); }
             public int getFlags() { return FLAG_PREF_RESET_KEYBOARDS | FLAG_PREF_RESET_MODE_OVERRIDE; }
+        });
+
+        addBooleanPref("pref_remember_app_layout", new BooleanPref() {
+            public void set(boolean val) { rememberAppLayout = val; }
+            public boolean getDefault() { return res.getBoolean(R.bool.default_remember_app_layout); }
+            public int getFlags() { return FLAG_PREF_NONE; }
         });
 
         addStringPref("pref_split_mode", new StringPref() {

@@ -27,6 +27,6 @@ public class LatinIMEBackupAgent extends BackupAgentHelper {
     @Override
     public void onCreate() {
         addHelper("shared_pref", new SharedPreferencesBackupHelper(this,
-                getPackageName() + "_preferences"));
+                getPackageName() + "_preferences", AppKeyboardModes.PREFS_NAME));
     }
 }

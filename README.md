@@ -42,6 +42,11 @@ On square screens such as unfolded foldables the keyboard is split into two halv
 for typing with both thumbs, with the space bar across the gap. See *Split keyboard
 and foldable screens* in the settings.
 
+The keyboard mode (4-row, compact or full 5-row) chosen with the *Switch keyboard
+layout* swipe or volume key action is remembered for the app it was chosen in, for
+example the full layout in a terminal even in portrait. Apps without a remembered
+mode follow the settings. Switching back to the mode from the settings forgets it.
+
 ## Additional resources ##
 
 See the **[Release Notes](https://github.com/klausw/hackerskeyboard/wiki/ReleaseNotes)** for changes in the Play Store released versions.

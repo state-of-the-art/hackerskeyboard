@@ -61,6 +61,7 @@ public class LatinIMESettings extends PreferenceActivity
     private ListPreference mSettingsKeyPreference;
     private ListPreference mKeyboardModePortraitPreference;
     private ListPreference mKeyboardModeLandscapePreference;
+    private Preference mForgetAppLayouts;
     private Preference mInputConnectionInfo;
     private Preference mLabelVersion;
 
@@ -79,6 +80,14 @@ public class LatinIMESettings extends PreferenceActivity
         mVoicePreference = (ListPreference) findPreference(VOICE_SETTINGS_KEY);
         mSettingsKeyPreference = (ListPreference) findPreference(PREF_SETTINGS_KEY);
         mInputConnectionInfo = (Preference) findPreference(INPUT_CONNECTION_INFO);
+        mForgetAppLayouts = findPreference("forget_app_layouts");
+        mForgetAppLayouts.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+            public boolean onPreferenceClick(Preference preference) {
+                AppKeyboardModes.clear(LatinIMESettings.this);
+                updateSummaries();
+                return true;
+            }
+        });
         mLabelVersion = (Preference) findPreference("label_version");
 
 
@@ -295,6 +304,12 @@ public class LatinIMESettings extends PreferenceActivity
         mSettingsKeyPreference.setSummary(
                 res.getStringArray(R.array.settings_key_modes)
                 [mSettingsKeyPreference.findIndexOfValue(mSettingsKeyPreference.getValue())]);
+
+        final int rememberedApps = AppKeyboardModes.countApps(this);
+        mForgetAppLayouts.setEnabled(rememberedApps > 0);
+        mForgetAppLayouts.setSummary(rememberedApps > 0
+                ? res.getString(R.string.summary_forget_app_layouts, rememberedApps)
+                : res.getString(R.string.summary_forget_app_layouts_none));
 
         mInputConnectionInfo.setSummary(String.format("%s type=%s",
                 LatinIME.sKeyboardSettings.editorPackageName,

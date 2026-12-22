@@ -329,6 +329,13 @@
         <item>5 рядов (Полная)</item>
     </string-array>
 
+    <string name="title_remember_app_layout">Запоминать режим для каждого приложения</string>
+    <string name="summary_remember_app_layout_true">Режим, выбранный действием «Сменить текущий режим», сохраняется для приложения, в котором он выбран</string>
+    <string name="summary_remember_app_layout_false">Режим, выбранный действием «Сменить текущий режим», действует только до следующего поля ввода</string>
+    <string name="title_forget_app_layouts">Забыть запомненные режимы</string>
+    <string name="summary_forget_app_layouts">Приложений с запомненным режимом: %d</string>
+    <string name="summary_forget_app_layouts_none">Ничего не запомнено, все приложения следуют настройкам</string>
+
     <string name="title_split_settings">Разделённая клавиатура и складные экраны</string>
     <string name="title_split_mode">Разделять клавиатуру</string>
     <string-array name="split_mode_entries">

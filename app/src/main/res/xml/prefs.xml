@@ -64,6 +64,22 @@
             />
 
     <CheckBoxPreference
+            android:key="pref_remember_app_layout"
+            android:title="@string/title_remember_app_layout"
+            android:persistent="true"
+            android:defaultValue="@bool/default_remember_app_layout"
+            android:summaryOn="@string/summary_remember_app_layout_true"
+            android:summaryOff="@string/summary_remember_app_layout_false"
+            />
+
+    <Preference
+            android:key="forget_app_layouts"
+            android:title="@string/title_forget_app_layouts"
+            android:dependency="pref_remember_app_layout"
+            android:persistent="false"
+            />
+
+    <CheckBoxPreference
             android:key="pref_hide_system_bar"
             android:title="@string/title_hide_system_bar"
             android:persistent="true"

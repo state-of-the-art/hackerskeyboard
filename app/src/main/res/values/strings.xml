@@ -402,6 +402,14 @@
         <item>2</item>
     </string-array>
 
+    <!-- Keyboard mode remembered for each app -->
+    <string name="title_remember_app_layout">Remember keyboard mode per app</string>
+    <string name="summary_remember_app_layout_true">The mode chosen with the “Switch keyboard layout” action is kept for the app it was chosen in</string>
+    <string name="summary_remember_app_layout_false">The mode chosen with the “Switch keyboard layout” action only lasts until the next text field</string>
+    <string name="title_forget_app_layouts">Forget remembered keyboard modes</string>
+    <string name="summary_forget_app_layouts">Apps with a remembered mode: %d</string>
+    <string name="summary_forget_app_layouts_none">Nothing is remembered, all apps follow the settings</string>
+
     <!-- Split keyboard and settings for nearly square screens (unfolded foldables) -->
     <string name="title_split_settings">Split keyboard and foldable screens</string>
     <string name="title_split_mode">Split keyboard</string>
