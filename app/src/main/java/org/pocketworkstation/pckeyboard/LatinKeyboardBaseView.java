@@ -424,6 +424,14 @@ public class LatinKeyboardBaseView extends View implements PointerTracker.UIProx
                 mQueue.add(tracker);
         }
 
+        /** Lets go of all pointers without sending their keys. */
+        public void cancelAllPointers(boolean keyboardChanged) {
+            for (PointerTracker t : mQueue) {
+                t.onSwipeEvent(keyboardChanged);
+            }
+            mQueue.clear();
+        }
+
         public void remove(PointerTracker tracker) {
             mQueue.remove(tracker);
         }
@@ -1619,10 +1627,14 @@ public class LatinKeyboardBaseView extends View implements PointerTracker.UIProx
         mSwipeTracker.addMovement(me);
 
         // Gesture detector must be enabled only when mini-keyboard is not on the screen.
+        final Keyboard oldKeyboard = mKeyboard;
         if (!mMiniKeyboardVisible
                 && mGestureDetector != null && mGestureDetector.onTouchEvent(me)) {
             dismissKeyPreview();
             mHandler.cancelKeyTimers();
+            // The pointers don't get to see that the finger was lifted. Without this they stay
+            // in the queue, and send their key when it's emptied by a later touch.
+            mPointerQueue.cancelAllPointers(mKeyboard != oldKeyboard);
             return true;
         }
 

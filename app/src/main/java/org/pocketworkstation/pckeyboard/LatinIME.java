@@ -202,6 +202,8 @@ public class LatinIME extends InputMethodService implements
     private boolean mModAlt;
     private boolean mModMeta;
     private boolean mModFn;
+    // The modifier key that was pressed last, if no other key has been sent since. Else 0.
+    private int mUnusedModifier;
     // Saved shift state when leaving alphabet mode, or when applying multitouch shift
     private int mSavedShiftState;
     private boolean mPasswordText;
@@ -250,6 +252,21 @@ public class LatinIME extends InputMethodService implements
             { AppKeyboardModes.NONE, AppKeyboardModes.NONE, AppKeyboardModes.NONE };
     // The app that the overrides are remembered for, null if they aren't remembered.
     private String mKeyboardModeApp;
+
+    // The keys that have the letters on a US QWERTY keyboard, row by row.
+    private static final int[] LETTER_KEYS = {
+            R.string.key_ad01_main, R.string.key_ad02_main, R.string.key_ad03_main, R.string.key_ad04_main,
+            R.string.key_ad05_main, R.string.key_ad06_main, R.string.key_ad07_main, R.string.key_ad08_main,
+            R.string.key_ad09_main, R.string.key_ad10_main,
+            R.string.key_ac01_main, R.string.key_ac02_main, R.string.key_ac03_main, R.string.key_ac04_main,
+            R.string.key_ac05_main, R.string.key_ac06_main, R.string.key_ac07_main, R.string.key_ac08_main,
+            R.string.key_ac09_main,
+            R.string.key_ab01_main, R.string.key_ab02_main, R.string.key_ab03_main, R.string.key_ab04_main,
+            R.string.key_ab05_main, R.string.key_ab06_main, R.string.key_ab07_main,
+    };
+    // Whether there's a compact keyboard for a language, and the language this was found out for.
+    private boolean mCompactModeSupported;
+    private Locale mCompactModeLocale;
     private int mScreenWidthDp;
     private int mScreenHeightDp;
     private int mCorrectionMode;
@@ -461,10 +478,30 @@ public class LatinIME extends InputMethodService implements
         setNotification(mKeyboardNotification);
     }
 
-    /** Replaces a keyboard mode that isn't offered: "compact" can be disabled. */
+    /** Replaces a keyboard mode that isn't offered: "compact" isn't there for all languages. */
     private int availableKeyboardMode(int mode) {
-        if (mode == 1 && !sKeyboardSettings.compactModeEnabled) return 2; // skip "compact". FIXME!
+        if (mode == 1 && !(sKeyboardSettings.compactModeEnabled && isCompactModeSupported())) {
+            return 2;
+        }
         return mode;
+    }
+
+    /**
+     * The compact keyboard always shows the letters of US QWERTY. This tells whether these are
+     * where the current input language has its letters too, going by its full keyboard.
+     */
+    private boolean isCompactModeSupported() {
+        final Locale locale = sKeyboardSettings.inputLocale;
+        if (!locale.equals(mCompactModeLocale)) {
+            final Configuration conf = new Configuration(getResources().getConfiguration());
+            conf.setLocale(locale);
+            final Resources res = createConfigurationContext(conf).getResources();
+            final StringBuilder letters = new StringBuilder();
+            for (int key : LETTER_KEYS) letters.append(res.getString(key));
+            mCompactModeSupported = "qwertyuiopasdfghjklzxcvbnm".contentEquals(letters);
+            mCompactModeLocale = locale;
+        }
+        return mCompactModeSupported;
     }
 
     /** The keyboard mode (4-row, compact, full) from the settings for a screen class. */
@@ -2159,6 +2196,7 @@ public class LatinIME extends InputMethodService implements
             mDeleteCount = 0;
         }
         mLastKeyTime = when;
+        mUnusedModifier = 0;
         final boolean distinctMultiTouch = mKeyboardSwitcher
                 .hasDistinctMultitouch();
         switch (primaryCode) {
@@ -2304,6 +2342,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onText(CharSequence text) {
+        mUnusedModifier = 0;
         //mDeadAccentBuffer.clear();  // FIXME
         InputConnection ic = getCurrentInputConnection();
         if (ic == null)
@@ -3311,20 +3350,47 @@ public class LatinIME extends InputMethodService implements
         return true;
     }
 
+    private boolean doSwipe(String action) {
+        if (!doSwipeAction(action)) return false;
+        // If the swipe started on a modifier key, it wasn't meant to be pressed.
+        switch (mUnusedModifier) {
+        case Keyboard.KEYCODE_SHIFT:
+            if (mKeyboardSwitcher.isAlphabetMode()) handleShiftInternal(true, mSavedShiftState);
+            break;
+        case Keyboard.KEYCODE_MODE_CHANGE:
+            if (!mKeyboardSwitcher.isAlphabetMode()) changeKeyboardMode();
+            break;
+        case LatinKeyboardView.KEYCODE_CTRL_LEFT:
+            setModCtrl(false);
+            break;
+        case LatinKeyboardView.KEYCODE_ALT_LEFT:
+            setModAlt(false);
+            break;
+        case LatinKeyboardView.KEYCODE_META_LEFT:
+            setModMeta(false);
+            break;
+        case LatinKeyboardView.KEYCODE_FN:
+            setModFn(false);
+            break;
+        }
+        mUnusedModifier = 0;
+        return true;
+    }
+
     public boolean swipeRight() {
-        return doSwipeAction(mSwipeRightAction);
+        return doSwipe(mSwipeRightAction);
     }
 
     public boolean swipeLeft() {
-        return doSwipeAction(mSwipeLeftAction);
+        return doSwipe(mSwipeLeftAction);
     }
 
     public boolean swipeDown() {
-        return doSwipeAction(mSwipeDownAction);
+        return doSwipe(mSwipeDownAction);
     }
 
     public boolean swipeUp() {
-        return doSwipeAction(mSwipeUpAction);
+        return doSwipe(mSwipeUpAction);
     }
 
     public void onPress(int primaryCode) {
@@ -3335,6 +3401,9 @@ public class LatinIME extends InputMethodService implements
         }
         final boolean distinctMultiTouch = mKeyboardSwitcher
                 .hasDistinctMultitouch();
+        if (distinctMultiTouch && PointerTracker.isModifierCode(primaryCode)) {
+            mUnusedModifier = primaryCode;
+        }
         if (distinctMultiTouch && primaryCode == Keyboard.KEYCODE_SHIFT) {
             mShiftKeyState.onPress();
             startMultitouchShift();

@@ -43,7 +43,9 @@ for typing with both thumbs, with the space bar across the gap. See *Split keybo
 and foldable screens* in the settings.
 
 Swiping right or left on the keyboard switches to the next or the previous keyboard
-mode: 4-row, compact 5-row, full 5-row. The mode is remembered for the app it was
+mode: 4-row, compact 5-row, full 5-row. The compact one only has the letters of US
+QWERTY, so languages with other letters or another order of them, such as Russian or
+German, skip it and get the full one instead. The mode is remembered for the app it was
 chosen in, for example the full layout in a terminal even in portrait. Apps without
 a remembered mode follow the settings, and switching back to the mode from the
 settings forgets it. Swiping up shows or hides the extra top row: the digits on the

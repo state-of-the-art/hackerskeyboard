@@ -72,6 +72,10 @@ public class PointerTracker {
     // true if this pointer is in sliding key input
     private boolean mIsInSlidingKeyInput;
 
+    // true if this pointer slid onto a modifier key. The key isn't pressed then: modifiers
+    // change the state of the keyboard, which isn't meant when passing over them.
+    private boolean mIsPassingModifier;
+
     // For multi-tap
     private int mLastSentIndex;
     private int mTapCount;
@@ -220,7 +224,10 @@ public class PointerTracker {
         Key key = getKey(keyIndex);
         if (key == null || key.codes == null)
             return false;
-        int primaryCode = key.codes[0];
+        return isModifierCode(key.codes[0]);
+    }
+
+    /*package*/ static boolean isModifierCode(int primaryCode) {
         return primaryCode == Keyboard.KEYCODE_SHIFT
                 || primaryCode == Keyboard.KEYCODE_MODE_CHANGE
                 || primaryCode == LatinKeyboardView.KEYCODE_CTRL_LEFT
@@ -292,6 +299,7 @@ public class PointerTracker {
         mKeyAlreadyProcessed = false;
         mIsRepeatableKey = false;
         mIsInSlidingKeyInput = false;
+        mIsPassingModifier = false;
         checkMultiTap(eventTime, keyIndex);
         if (mListener != null) {
             if (isValidKeyIndex(keyIndex)) {
@@ -368,7 +376,8 @@ public class PointerTracker {
             if (oldKey == null) {
                 // The pointer has been slid in to the new key, but the finger was not on any keys.
                 // In this case, we must call onPress() to notify that the new key is being pressed.
-                if (mListener != null) {
+                mIsPassingModifier = isModifierInternal(keyIndex);
+                if (mListener != null && !mIsPassingModifier) {
                     Key key = getKey(keyIndex);
                     if (key.codes != null) mListener.onPress(key.getPrimaryCode());
                     // This onPress call may have changed keyboard layout. Those cases are detected
@@ -386,12 +395,13 @@ public class PointerTracker {
                 // onRelease() first to notify that the previous key has been released, then call
                 // onPress() to notify that the new key is being pressed.
                 mIsInSlidingKeyInput = true;
-                if (mListener != null && oldKey.codes != null)
+                if (mListener != null && oldKey.codes != null && !mIsPassingModifier)
                     mListener.onRelease(oldKey.getPrimaryCode());
                 resetMultiTap();
+                mIsPassingModifier = isModifierInternal(keyIndex);
                 if (mListener != null) {
                     Key key = getKey(keyIndex);
-                    if (key.codes != null) mListener.onPress(key.getPrimaryCode());
+                    if (key.codes != null && !mIsPassingModifier) mListener.onPress(key.getPrimaryCode());
                     // This onPress call may have changed keyboard layout. Those cases are detected
                     // at {@link #setKeyboard}. In those cases, we should update keyIndex according
                     // to the new keyboard layout.
@@ -409,9 +419,10 @@ public class PointerTracker {
                 // The pointer has been slid out from the previous key, we must call onRelease() to
                 // notify that the previous key has been released.
                 mIsInSlidingKeyInput = true;
-                if (mListener != null && oldKey.codes != null)
+                if (mListener != null && oldKey.codes != null && !mIsPassingModifier)
                     mListener.onRelease(oldKey.getPrimaryCode());
                 resetMultiTap();
+                mIsPassingModifier = false;
                 keyState.onMoveToNewKey(keyIndex, x ,y);
                 mHandler.cancelLongPressTimer();
             }
@@ -436,7 +447,7 @@ public class PointerTracker {
             x = mKeyState.getKeyX();
             y = mKeyState.getKeyY();
         }
-        if (!mIsRepeatableKey) {
+        if (!mIsRepeatableKey && !(mIsPassingModifier && isModifierInternal(keyIndex))) {
             detectAndSendKey(keyIndex, x, y, eventTime);
         }
 
@@ -454,6 +465,18 @@ public class PointerTracker {
         int keyIndex = mKeyState.getKeyIndex();
         if (isValidKeyIndex(keyIndex))
            mProxy.invalidateKey(mKeys[keyIndex]);
+    }
+
+    /**
+     * The touch was a swipe over the keyboard: lets go of the key without sending it.
+     * @param keyboardChanged true if the swipe switched to another keyboard
+     */
+    public void onSwipeEvent(boolean keyboardChanged) {
+        // There's no pressed key on the new keyboard.
+        if (keyboardChanged) mPreviousKey = NOT_A_KEY;
+        clearSlideKeys();
+        onCancelEvent(getLastX(), getLastY(), 0);
+        setAlreadyProcessed();
     }
 
     public void repeatKey(int keyIndex) {

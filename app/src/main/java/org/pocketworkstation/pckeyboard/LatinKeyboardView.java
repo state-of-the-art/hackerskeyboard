@@ -260,6 +260,11 @@ public class LatinKeyboardView extends LatinKeyboardBaseView {
      * KeyboardView.
      */
     private boolean handleSuddenJump(MotionEvent me) {
+        // Touch screens that can tell the fingers apart don't have this problem. There, a big
+        // step between two move events is just a quick swipe or a late frame: treating it as a
+        // second finger would lose the swipe.
+        if (hasDistinctMultitouch()) return false;
+
         final int action = me.getAction();
         final int x = (int) me.getX();
         final int y = (int) me.getY();
