@@ -1393,6 +1393,21 @@ public class LatinIME extends InputMethodService implements
             }
         }
         super.setCandidatesViewShown(visible);
+        if (visible) showCandidatesContainer();
+    }
+
+    /**
+     * Android keeps the candidates in a container, and hides that along with them. When they're
+     * shown again later on it only does so for the candidates, which then take up their space
+     * without being drawn.
+     */
+    private void showCandidatesContainer() {
+        // In fullscreen mode, the container also has the extracted text, and Android shows it.
+        if (isFullscreenMode()) return;
+        final View candidatesArea = getWindow().findViewById(android.R.id.candidatesArea);
+        if (candidatesArea != null && candidatesArea.getParent() instanceof View) {
+            ((View) candidatesArea.getParent()).setVisibility(View.VISIBLE);
+        }
     }
 
     @Override
